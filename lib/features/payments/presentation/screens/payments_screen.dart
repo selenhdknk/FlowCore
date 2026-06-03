@@ -6,8 +6,6 @@ import '../../../../core/widgets/custom_text_field.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../models/payment_model.dart';
-import '../../../../models/client_model.dart';
-import '../../../../models/project_model.dart';
 import '../../../../repositories/providers.dart';
 
 class PaymentsScreen extends ConsumerStatefulWidget {
@@ -17,18 +15,14 @@ class PaymentsScreen extends ConsumerStatefulWidget {
   ConsumerState<PaymentsScreen> createState() => _PaymentsScreenState();
 }
 
-class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
+  String _selectedFilter = 'Tümü'; // 'Tümü', 'Paid', 'Pending', 'Overdue'
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(() {
-      setState(() {});
-    });
     _searchController.addListener(() {
       setState(() {
         _searchQuery = _searchController.text.trim().toLowerCase();
@@ -38,7 +32,6 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
 
   @override
   void dispose() {
-    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -68,10 +61,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
-        final theme = Theme.of(context);
+      builder: (sheetContext) {
         return Consumer(
-          builder: (context, ref, child) {
+          builder: (consumerCtx, ref, child) {
             final clientsAsync = ref.watch(clientsStreamProvider);
             final projectsAsync = ref.watch(projectsStreamProvider);
 
@@ -85,13 +77,13 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
 
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom: MediaQuery.of(consumerCtx).viewInsets.bottom + 20,
                 left: 20,
                 right: 20,
                 top: 20,
               ),
               child: StatefulBuilder(
-                builder: (context, setModalState) {
+                builder: (sbContext, setModalState) {
                   return SingleChildScrollView(
                     child: Form(
                       key: formKey,
@@ -104,22 +96,21 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                             children: [
                               Text(
                                 isEdit ? 'Ödemeyi Düzenle' : 'Yeni Ödeme Ekle',
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                style: Theme.of(sbContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.close_rounded),
-                                onPressed: () => Navigator.pop(context),
+                                onPressed: () => Navigator.pop(sbContext),
                               ),
                             ],
                           ),
                           const SizedBox(height: 16),
 
-                          // Client Selector
                           DropdownButtonFormField<String>(
                             value: selectedClientId,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'Müşteri Seçin',
-                              prefixIcon: Icon(Icons.person_outline_rounded, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              prefixIcon: Icon(Icons.person_outline_rounded),
                             ),
                             items: clients.map((c) {
                               return DropdownMenuItem(
@@ -138,12 +129,11 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                           ),
                           const SizedBox(height: 12),
 
-                          // Project Selector (filtered by Client)
                           DropdownButtonFormField<String>(
                             value: selectedProjectId,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'Proje Seçin',
-                              prefixIcon: Icon(Icons.assignment_outlined, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              prefixIcon: Icon(Icons.assignment_outlined),
                             ),
                             items: clientProjects.map((p) {
                               return DropdownMenuItem(
@@ -176,12 +166,11 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                           ),
                           const SizedBox(height: 12),
 
-                          // Status Selection
                           DropdownButtonFormField<String>(
                             value: selectedStatus,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'Ödeme Durumu',
-                              prefixIcon: Icon(Icons.info_outline_rounded, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              prefixIcon: Icon(Icons.info_outline_rounded),
                             ),
                             items: const [
                               DropdownMenuItem(value: 'Pending', child: Text('Bekliyor')),
@@ -198,72 +187,55 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                           ),
                           const SizedBox(height: 12),
 
-                          // Due Date Selector
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withOpacity(0.08),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.calendar_today_rounded, color: theme.colorScheme.primary),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: sbContext,
+                                initialDate: selectedDueDate,
+                                firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                                lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                              );
+                              if (picked != null) {
+                                setModalState(() {
+                                  selectedDueDate = picked;
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_today_rounded),
+                            label: Text('Vade Tarihi: ${_formatDate(selectedDueDate)}'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              alignment: Alignment.centerLeft,
                             ),
-                            title: const Text('Vade Tarihi'),
-                            subtitle: Text(_formatDate(selectedDueDate)),
-                            trailing: OutlinedButton(
+                          ),
+                          const SizedBox(height: 12),
+
+                          if (selectedStatus == 'Paid') ...[
+                            OutlinedButton.icon(
                               onPressed: () async {
                                 final picked = await showDatePicker(
-                                  context: context,
-                                  initialDate: selectedDueDate,
+                                  context: sbContext,
+                                  initialDate: selectedPaymentDate ?? DateTime.now(),
                                   firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                                  lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                                  lastDate: DateTime.now(),
                                 );
                                 if (picked != null) {
                                   setModalState(() {
-                                    selectedDueDate = picked;
+                                    selectedPaymentDate = picked;
                                   });
                                 }
                               },
-                              child: const Text('Seç'),
-                            ),
-                          ),
-
-                          // Payment Date Selector if status is Paid
-                          if (selectedStatus == 'Paid') ...[
-                            const Divider(),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withOpacity(0.08),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.check_circle, color: Colors.green),
-                              ),
-                              title: const Text('Ödeme Tarihi'),
-                              subtitle: Text(selectedPaymentDate != null ? _formatDate(selectedPaymentDate!) : 'Seçilmedi (Bugün)'),
-                              trailing: OutlinedButton(
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: selectedPaymentDate ?? DateTime.now(),
-                                    firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                                    lastDate: DateTime.now(),
-                                  );
-                                  if (picked != null) {
-                                    setModalState(() {
-                                      selectedPaymentDate = picked;
-                                    });
-                                  }
-                                },
-                                child: const Text('Seç'),
+                              icon: const Icon(Icons.check_circle, color: Colors.green),
+                              label: Text('Ödeme Tarihi: ${selectedPaymentDate != null ? _formatDate(selectedPaymentDate!) : 'Seçilmedi (Bugün)'}'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                alignment: Alignment.centerLeft,
                               ),
                             ),
+                            const SizedBox(height: 12),
                           ],
-                          const SizedBox(height: 20),
 
+                          const SizedBox(height: 12),
                           ElevatedButton(
                             onPressed: () async {
                               if (formKey.currentState!.validate() && selectedClientId != null && selectedProjectId != null) {
@@ -289,9 +261,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                                   } else {
                                     await repo.addPayment(newPayment);
                                   }
-                                  if (context.mounted) {
-                                    Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                  if (sbContext.mounted) {
+                                    Navigator.pop(sbContext);
+                                    ScaffoldMessenger.of(sbContext).showSnackBar(
                                       SnackBar(
                                         content: Text(isEdit ? 'Ödeme kaydı güncellendi.' : 'Ödeme kaydı başarıyla eklendi.'),
                                         backgroundColor: Colors.green,
@@ -299,8 +271,8 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                                     );
                                   }
                                 } catch (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
+                                  if (sbContext.mounted) {
+                                    ScaffoldMessenger.of(sbContext).showSnackBar(
                                       SnackBar(
                                         content: Text('Hata: $e'),
                                         backgroundColor: Colors.red,
@@ -366,25 +338,28 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
     final isTablet = MediaQuery.of(context).size.width > 600;
 
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(48),
-        child: TabBar(
-          controller: _tabController,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey,
-          tabs: const [
-            Tab(text: 'Tümü'),
-            Tab(text: 'Ödenen'),
-            Tab(text: 'Bekleyen'),
-            Tab(text: 'Gecikmiş'),
-          ],
-        ),
-      ),
       body: Column(
         children: [
+          // Filter Chips Section
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 16.0),
+            child: Row(
+              children: [
+                _buildFilterChip('Tümü'),
+                const SizedBox(width: 8),
+                _buildFilterChip('Paid', label: 'Ödenen'),
+                const SizedBox(width: 8),
+                _buildFilterChip('Pending', label: 'Bekleyen'),
+                const SizedBox(width: 8),
+                _buildFilterChip('Overdue', label: 'Gecikmiş'),
+              ],
+            ),
+          ),
+
           // Search Box Section
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0, bottom: 8.0),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12.0),
@@ -415,21 +390,17 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
             ),
           ),
 
-          // Payments List/Grid
+          // Payments List
           Expanded(
             child: paymentsAsync.when(
               data: (payments) {
-                // Filter by Status Tab
+                // Apply Filter
                 List<PaymentModel> filtered = payments;
-                if (_tabController.index == 1) {
-                  filtered = payments.where((p) => p.status == 'Paid').toList();
-                } else if (_tabController.index == 2) {
-                  filtered = payments.where((p) => p.status == 'Pending').toList();
-                } else if (_tabController.index == 3) {
-                  filtered = payments.where((p) => p.status == 'Overdue').toList();
+                if (_selectedFilter != 'Tümü') {
+                  filtered = payments.where((p) => p.status == _selectedFilter).toList();
                 }
 
-                // Filter by Search Query
+                // Apply Search
                 if (_searchQuery.isNotEmpty) {
                   filtered = filtered.where((p) {
                     return p.clientName.toLowerCase().contains(_searchQuery) ||
@@ -450,9 +421,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () async {
-                    // Refreshes implicitly on Stream
-                  },
+                  onRefresh: () async {},
                   child: isTablet
                       ? GridView.builder(
                           padding: const EdgeInsets.all(16.0),
@@ -483,6 +452,28 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
         onPressed: () => _showAddEditPaymentDialog(),
         tooltip: 'Ödeme Ekle',
         child: const Icon(Icons.add_rounded),
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String value, {String? label}) {
+    final isSelected = _selectedFilter == value;
+    final theme = Theme.of(context);
+    
+    return ChoiceChip(
+      label: Text(label ?? value),
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() {
+            _selectedFilter = value;
+          });
+        }
+      },
+      selectedColor: theme.colorScheme.primary.withValues(alpha: 0.2),
+      labelStyle: TextStyle(
+        color: isSelected ? theme.colorScheme.primary : theme.textTheme.bodyMedium?.color,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
       ),
     );
   }
@@ -603,7 +594,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> with SingleTick
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _getStatusColor(payment.status).withOpacity(0.12),
+                    color: _getStatusColor(payment.status).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(

@@ -146,33 +146,25 @@ class _ProjectDetailsScreenState extends ConsumerState<ProjectDetailsScreen> wit
                   // Due Date Selection
                   StatefulBuilder(
                     builder: (context, setPickerState) {
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withOpacity(0.08),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.calendar_today_rounded, color: theme.colorScheme.primary),
-                        ),
-                        title: const Text('Bitiş Tarihi'),
-                        subtitle: Text(_formatDate(selectedDueDate)),
-                        trailing: OutlinedButton(
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: selectedDueDate,
-                              firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                              lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                            );
-                            if (picked != null) {
-                              setPickerState(() {
-                                selectedDueDate = picked;
-                              });
-                            }
-                          },
-                          child: const Text('Tarih Seç'),
+                      return OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: selectedDueDate,
+                            firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                            lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                          );
+                          if (picked != null) {
+                            setPickerState(() {
+                              selectedDueDate = picked;
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_today_rounded),
+                        label: Text('Bitiş Tarihi: ${_formatDate(selectedDueDate)}'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          alignment: Alignment.centerLeft,
                         ),
                       );
                     },
@@ -315,67 +307,52 @@ class _ProjectDetailsScreenState extends ConsumerState<ProjectDetailsScreen> wit
                   StatefulBuilder(
                     builder: (context, setPickerState) {
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withOpacity(0.08),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.calendar_today_rounded, color: theme.colorScheme.primary),
-                            ),
-                            title: const Text('Vade Tarihi (Son Ödeme)'),
-                            subtitle: Text(_formatDate(selectedDueDate)),
-                            trailing: OutlinedButton(
-                              onPressed: () async {
-                                final picked = await showDatePicker(
-                                  context: context,
-                                  initialDate: selectedDueDate,
-                                  firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                                  lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                                );
-                                if (picked != null) {
-                                  setPickerState(() {
-                                    selectedDueDate = picked;
-                                  });
-                                }
-                              },
-                              child: const Text('Tarih Seç'),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: selectedDueDate,
+                                firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                                lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                              );
+                              if (picked != null) {
+                                setPickerState(() {
+                                  selectedDueDate = picked;
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_today_rounded),
+                            label: Text('Vade Tarihi: ${_formatDate(selectedDueDate)}'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              alignment: Alignment.centerLeft,
                             ),
                           ),
                           
                           // If Paid, pick payment date
                           if (selectedStatus == 'Paid') ...[
-                            const Divider(),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withOpacity(0.08),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.check_circle_rounded, color: Colors.green),
-                              ),
-                              title: const Text('Ödeme Tarihi'),
-                              subtitle: Text(selectedPaymentDate != null ? _formatDate(selectedPaymentDate!) : 'Seçilmedi (Bugün)'),
-                              trailing: OutlinedButton(
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: selectedPaymentDate ?? DateTime.now(),
-                                    firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                                    lastDate: DateTime.now(),
-                                  );
-                                  if (picked != null) {
-                                    setPickerState(() {
-                                      selectedPaymentDate = picked;
-                                    });
-                                  }
-                                },
-                                child: const Text('Tarih Seç'),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: selectedPaymentDate ?? DateTime.now(),
+                                  firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                                  lastDate: DateTime.now(),
+                                );
+                                if (picked != null) {
+                                  setPickerState(() {
+                                    selectedPaymentDate = picked;
+                                  });
+                                }
+                              },
+                              icon: const Icon(Icons.check_circle_rounded, color: Colors.green),
+                              label: Text('Ödeme Tarihi: ${selectedPaymentDate != null ? _formatDate(selectedPaymentDate!) : 'Seçilmedi (Bugün)'}'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                alignment: Alignment.centerLeft,
                               ),
                             ),
                           ],

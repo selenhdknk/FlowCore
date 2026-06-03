@@ -265,7 +265,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ref.read(themeViewModelProvider.notifier).toggleTheme();
                             },
                           ),
-                          const Divider(height: 1),
+                          /*const Divider(height: 1),
                           // Firebase DB Switcher (for reviews/evaluations!)
                           SwitchListTile(
                             secondary: Icon(
@@ -313,6 +313,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               }
                             },
                           ),
+                         */
                         ],
                       ),
                     ),

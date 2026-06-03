@@ -8,7 +8,6 @@ import '../../../../core/utils/validators.dart';
 import '../../../../models/task_model.dart';
 import '../../../../repositories/providers.dart';
 
-
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({Key? key}) : super(key: key);
 
@@ -16,20 +15,8 @@ class TasksScreen extends ConsumerStatefulWidget {
   ConsumerState<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+class _TasksScreenState extends ConsumerState<TasksScreen> {
+  String _selectedFilter = 'Tümü'; // 'Tümü', 'Todo', 'In Progress', 'Completed'
 
   String _formatDate(DateTime date) {
     return DateFormat('dd MMM yyyy', 'tr_TR').format(date);
@@ -37,8 +24,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
 
   void _showAddEditTaskDialog([TaskModel? task]) {
     final isEdit = task != null;
-    final titleController = TextEditingController(text: task?.title);
-    final descController = TextEditingController(text: task?.description);
+    final titleController = TextEditingController(text: task?.title ?? '');
+    final descController = TextEditingController(text: task?.description ?? '');
     String selectedPriority = task?.priority ?? 'Medium';
     String selectedStatus = task?.status ?? 'Todo';
     String? selectedProjectId = task?.projectId;
@@ -51,214 +38,207 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) {
-        final theme = Theme.of(context);
+      builder: (sheetContext) {
         return Consumer(
-          builder: (context, ref, child) {
+          builder: (consumerCtx, ref, child) {
             final projectsAsync = ref.watch(projectsStreamProvider);
+            final projects = projectsAsync.value ?? [];
+
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom: MediaQuery.of(consumerCtx).viewInsets.bottom + 20,
                 left: 20,
                 right: 20,
                 top: 20,
               ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: StatefulBuilder(
+                builder: (sbContext, setModalState) {
+                  if (projects.isNotEmpty &&
+                      (selectedProjectId == null ||
+                          !projects.any((p) => p.id == selectedProjectId))) {
+                    selectedProjectId = projects.first.id;
+                  }
+
+                  return SingleChildScrollView(
+                    child: Form(
+                      key: formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            isEdit ? 'Görevi Düzenle' : 'Yeni Görev Ekle',
-                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      CustomTextField(
-                        controller: titleController,
-                        labelText: 'Görev Başlığı',
-                        prefixIcon: Icons.title_rounded,
-                        validator: (v) => Validators.required(v, 'Görev Başlığı'),
-                      ),
-                      const SizedBox(height: 12),
-                      CustomTextField(
-                        controller: descController,
-                        labelText: 'Açıklama',
-                        maxLines: 3,
-                        prefixIcon: Icons.description_outlined,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Project Selector Dropdown
-                      projectsAsync.when(
-                        data: (projects) {
-                          if (projects.isEmpty) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8.0),
-                              child: Text(
-                                'Görev eklemek için önce bir proje oluşturmalısınız!',
-                                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                isEdit ? 'Görevi Düzenle' : 'Yeni Görev Ekle',
+                                style: Theme.of(sbContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                               ),
-                            );
-                          }
-
-                          if (selectedProjectId == null || !projects.any((p) => p.id == selectedProjectId)) {
-                            selectedProjectId = projects.first.id;
-                          }
-
-                          return DropdownButtonFormField<String>(
-                            value: selectedProjectId,
-                            decoration: InputDecoration(
-                              labelText: 'İlişkili Proje',
-                              prefixIcon: Icon(Icons.assignment_outlined, color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                            ),
-                            items: projects.map((p) {
-                              return DropdownMenuItem(
-                                value: p.id,
-                                child: Text(p.name),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              selectedProjectId = val;
-                            },
-                          );
-                        },
-                        loading: () => const LinearProgressIndicator(),
-                        error: (_, __) => const Text('Projeler yüklenemedi.'),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Priority Selection
-                      DropdownButtonFormField<String>(
-                        value: selectedPriority,
-                        decoration: InputDecoration(
-                          labelText: 'Öncelik Derecesi',
-                          prefixIcon: Icon(Icons.priority_high_rounded, color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                        ),
-                        items: const [
-                          DropdownMenuItem(value: 'Low', child: Text('Düşük')),
-                          DropdownMenuItem(value: 'Medium', child: Text('Orta')),
-                          DropdownMenuItem(value: 'High', child: Text('Yüksek')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) selectedPriority = val;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Status Selection
-                      DropdownButtonFormField<String>(
-                        value: selectedStatus,
-                        decoration: InputDecoration(
-                          labelText: 'İlerleme Durumu',
-                          prefixIcon: Icon(Icons.star_half_rounded, color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                        ),
-                        items: const [
-                          DropdownMenuItem(value: 'Todo', child: Text('Yapılacak')),
-                          DropdownMenuItem(value: 'In Progress', child: Text('Devam Ediyor')),
-                          DropdownMenuItem(value: 'Completed', child: Text('Tamamlandı')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) selectedStatus = val;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Due Date Selection
-                      StatefulBuilder(
-                        builder: (context, setPickerState) {
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withOpacity(0.08),
-                                shape: BoxShape.circle,
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () => Navigator.pop(sbContext),
                               ),
-                              child: Icon(Icons.calendar_today_rounded, color: theme.colorScheme.primary),
-                            ),
-                            title: const Text('Bitiş Tarihi'),
-                            subtitle: Text(_formatDate(selectedDueDate)),
-                            trailing: OutlinedButton(
-                              onPressed: () async {
-                                final picked = await showDatePicker(
-                                  context: context,
-                                  initialDate: selectedDueDate,
-                                  firstDate: DateTime.now().subtract(const Duration(days: 90)),
-                                  lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          CustomTextField(
+                            controller: titleController,
+                            labelText: 'Görev Başlığı',
+                            prefixIcon: Icons.title_rounded,
+                            validator: (v) => Validators.required(v, 'Görev Başlığı'),
+                          ),
+                          const SizedBox(height: 12),
+                          CustomTextField(
+                            controller: descController,
+                            labelText: 'Açıklama',
+                            maxLines: 3,
+                            prefixIcon: Icons.description_outlined,
+                          ),
+                          const SizedBox(height: 12),
+
+                          if (projects.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8.0),
+                              child: projectsAsync.isLoading
+                                  ? const Center(child: CircularProgressIndicator())
+                                  : const Text(
+                                      'Görev eklemek için önce bir proje oluşturmalısınız!',
+                                      style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                                    ),
+                            )
+                          else
+                            DropdownButtonFormField<String>(
+                              value: selectedProjectId,
+                              decoration: const InputDecoration(
+                                labelText: 'İlişkili Proje',
+                                prefixIcon: Icon(Icons.assignment_outlined),
+                              ),
+                              items: projects.map((p) {
+                                return DropdownMenuItem(
+                                  value: p.id,
+                                  child: Text(p.name),
                                 );
-                                if (picked != null) {
-                                  setPickerState(() {
-                                    selectedDueDate = picked;
-                                  });
-                                }
+                              }).toList(),
+                              onChanged: (val) {
+                                setModalState(() {
+                                  selectedProjectId = val;
+                                });
                               },
-                              child: const Text('Tarih Seç'),
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                      ElevatedButton(
-                        onPressed: () async {
-                          if (formKey.currentState!.validate() && selectedProjectId != null) {
-                            final projects = projectsAsync.value ?? [];
-                            final selectedProj = projects.firstWhere((p) => p.id == selectedProjectId);
+                          const SizedBox(height: 12),
 
-                            final newTask = TaskModel(
-                              id: task?.id ?? '',
-                              title: titleController.text.trim(),
-                              description: descController.text.trim(),
-                              priority: selectedPriority,
-                              status: selectedStatus,
-                              dueDate: selectedDueDate,
-                              projectId: selectedProjectId!,
-                              projectName: selectedProj.name,
-                            );
+                          DropdownButtonFormField<String>(
+                            value: selectedPriority,
+                            decoration: const InputDecoration(
+                              labelText: 'Öncelik Derecesi',
+                              prefixIcon: Icon(Icons.priority_high_rounded),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'Low', child: Text('Düşük')),
+                              DropdownMenuItem(value: 'Medium', child: Text('Orta')),
+                              DropdownMenuItem(value: 'High', child: Text('Yüksek')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setModalState(() {
+                                  selectedPriority = val;
+                                });
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
 
-                            final repo = ref.read(taskRepositoryProvider);
-                            try {
-                              if (isEdit) {
-                                await repo.updateTask(newTask);
-                              } else {
-                                await repo.addTask(newTask);
+                          DropdownButtonFormField<String>(
+                            value: selectedStatus,
+                            decoration: const InputDecoration(
+                              labelText: 'İlerleme Durumu',
+                              prefixIcon: Icon(Icons.star_half_rounded),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'Todo', child: Text('Yapılacak')),
+                              DropdownMenuItem(value: 'In Progress', child: Text('Devam Ediyor')),
+                              DropdownMenuItem(value: 'Completed', child: Text('Tamamlandı')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setModalState(() {
+                                  selectedStatus = val;
+                                });
                               }
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(isEdit ? 'Görev güncellendi.' : 'Görev başarıyla eklendi.'),
-                                    backgroundColor: Colors.green,
-                                  ),
+                            },
+                          ),
+                          const SizedBox(height: 12),
+
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: sbContext,
+                                initialDate: selectedDueDate,
+                                firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                                lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                              );
+                              if (picked != null) {
+                                setModalState(() {
+                                  selectedDueDate = picked;
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_today_rounded),
+                            label: Text('Bitiş Tarihi: ${_formatDate(selectedDueDate)}'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              alignment: Alignment.centerLeft,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+
+                          ElevatedButton(
+                            onPressed: () async {
+                              if (formKey.currentState!.validate() && selectedProjectId != null) {
+                                final selectedProj = projects.firstWhere((p) => p.id == selectedProjectId);
+
+                                final newTask = TaskModel(
+                                  id: task?.id ?? '',
+                                  title: titleController.text.trim(),
+                                  description: descController.text.trim(),
+                                  priority: selectedPriority,
+                                  status: selectedStatus,
+                                  dueDate: selectedDueDate,
+                                  projectId: selectedProjectId!,
+                                  projectName: selectedProj.name,
                                 );
+
+                                final repo = ref.read(taskRepositoryProvider);
+                                try {
+                                  if (isEdit) {
+                                    await repo.updateTask(newTask);
+                                  } else {
+                                    await repo.addTask(newTask);
+                                  }
+                                  if (sbContext.mounted) {
+                                    Navigator.pop(sbContext);
+                                    ScaffoldMessenger.of(sbContext).showSnackBar(
+                                      SnackBar(
+                                        content: Text(isEdit ? 'Görev güncellendi.' : 'Görev başarıyla eklendi.'),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (sbContext.mounted) {
+                                    ScaffoldMessenger.of(sbContext).showSnackBar(
+                                      SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+                                    );
+                                  }
+                                }
                               }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Hata: $e'),
-                                    backgroundColor: Colors.red,
-                                  ),
-                                );
-                              }
-                            }
-                          }
-                        },
-                        child: Text(isEdit ? 'Kaydet' : 'Ekle'),
+                            },
+                            child: Text(isEdit ? 'Kaydet' : 'Ekle'),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
             );
           },
@@ -303,66 +283,83 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
     final isTabletBoard = width > 800;
 
     return Scaffold(
-      appBar: isTabletBoard
-          ? null
-          : PreferredSize(
-              preferredSize: const Size.fromHeight(48),
-              child: TabBar(
-                controller: _tabController,
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor: Colors.grey,
-                tabs: const [
-                  Tab(text: 'Yapılacak'),
-                  Tab(text: 'Devam Eden'),
-                  Tab(text: 'Tamamlandı'),
+      body: Column(
+        children: [
+          if (!isTabletBoard) ...[
+            // Filter Chips Section for Mobile
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 16.0),
+              child: Row(
+                children: [
+                  _buildFilterChip('Tümü'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Todo', label: 'Yapılacak'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('In Progress', label: 'Devam Eden'),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Completed', label: 'Tamamlandı'),
                 ],
               ),
             ),
-      body: tasksAsync.when(
-        data: (tasks) {
-          if (tasks.isEmpty) {
-            return EmptyState(
-              icon: Icons.view_kanban_outlined,
-              title: 'Görev Bulunmuyor',
-              subtitle: 'Yapılacak işleri takip etmek için ilk görevi ekleyin.',
-              buttonText: 'Görev Ekle',
-              onButtonPressed: _showAddEditTaskDialog,
-            );
-          }
+            const SizedBox(height: 8),
+          ],
+          
+          Expanded(
+            child: tasksAsync.when(
+              data: (tasks) {
+                if (tasks.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.view_kanban_outlined,
+                    title: 'Görev Bulunmuyor',
+                    subtitle: 'Yapılacak işleri takip etmek için ilk görevi ekleyin.',
+                    buttonText: 'Görev Ekle',
+                    onButtonPressed: _showAddEditTaskDialog,
+                  );
+                }
 
-          if (isTabletBoard) {
-            // Show side-by-side Kanban board
-            final todoTasks = tasks.where((t) => t.status == 'Todo').toList();
-            final inProgressTasks = tasks.where((t) => t.status == 'In Progress').toList();
-            final completedTasks = tasks.where((t) => t.status == 'Completed').toList();
+                if (isTabletBoard) {
+                  final todoTasks = tasks.where((t) => t.status == 'Todo').toList();
+                  final inProgressTasks = tasks.where((t) => t.status == 'In Progress').toList();
+                  final completedTasks = tasks.where((t) => t.status == 'Completed').toList();
 
-            return Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _buildKanbanColumn('Yapılacaklar', todoTasks, 'Todo')),
-                  const SizedBox(width: 16),
-                  Expanded(child: _buildKanbanColumn('Devam Edenler', inProgressTasks, 'In Progress')),
-                  const SizedBox(width: 16),
-                  Expanded(child: _buildKanbanColumn('Tamamlananlar', completedTasks, 'Completed')),
-                ],
-              ),
-            );
-          }
+                  return Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildKanbanColumn('Yapılacaklar', todoTasks, 'Todo')),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildKanbanColumn('Devam Edenler', inProgressTasks, 'In Progress')),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildKanbanColumn('Tamamlananlar', completedTasks, 'Completed')),
+                      ],
+                    ),
+                  );
+                }
 
-          // Mobile View: Switch columns via TabView
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              _buildMobileTaskList(tasks.where((t) => t.status == 'Todo').toList(), 'Todo'),
-              _buildMobileTaskList(tasks.where((t) => t.status == 'In Progress').toList(), 'In Progress'),
-              _buildMobileTaskList(tasks.where((t) => t.status == 'Completed').toList(), 'Completed'),
-            ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Hata: $e')),
+                // Mobile View: Filtered list
+                List<TaskModel> filtered = tasks;
+                if (_selectedFilter != 'Tümü') {
+                  filtered = tasks.where((t) => t.status == _selectedFilter).toList();
+                }
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('Bu duruma ait görev bulunamadı.'));
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16.0),
+                  itemCount: filtered.length,
+                  separatorBuilder: (c, i) => const SizedBox(height: 10),
+                  itemBuilder: (context, idx) => _buildTaskCard(filtered[idx], false),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Hata: $e')),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddEditTaskDialog,
@@ -372,40 +369,42 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
     );
   }
 
-  // Mobile column view list
-  Widget _buildMobileTaskList(List<TaskModel> colTasks, String status) {
-    if (colTasks.isEmpty) {
-      return Center(
-        child: Text(
-          'Bu sütun boş.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16.0),
-      itemCount: colTasks.length,
-      separatorBuilder: (c, i) => const SizedBox(height: 10),
-      itemBuilder: (context, idx) => _buildTaskCard(colTasks[idx], false),
+  Widget _buildFilterChip(String value, {String? label}) {
+    final isSelected = _selectedFilter == value;
+    final theme = Theme.of(context);
+    
+    return ChoiceChip(
+      label: Text(label ?? value),
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() {
+            _selectedFilter = value;
+          });
+        }
+      },
+      selectedColor: theme.colorScheme.primary.withValues(alpha: 0.2),
+      labelStyle: TextStyle(
+        color: isSelected ? theme.colorScheme.primary : theme.textTheme.bodyMedium?.color,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+      ),
     );
   }
 
-  // Tablet Kanban Column (supports drag-and-drop targets!)
   Widget _buildKanbanColumn(String title, List<TaskModel> colTasks, String columnStatus) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return DragTarget<TaskModel>(
-      onWillAccept: (data) => data?.status != columnStatus,
-      onAccept: (task) {
-        _updateTaskStatus(task, columnStatus);
+      onWillAcceptWithDetails: (details) => details.data.status != columnStatus,
+      onAcceptWithDetails: (details) {
+        _updateTaskStatus(details.data, columnStatus);
       },
       builder: (context, candidateData, rejectedData) {
         return Container(
           decoration: BoxDecoration(
             color: candidateData.isNotEmpty
-                ? theme.colorScheme.primary.withOpacity(0.08)
+                ? theme.colorScheme.primary.withValues(alpha: 0.08)
                 : (isDark ? theme.colorScheme.surface : Colors.grey.shade100),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
@@ -428,7 +427,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withOpacity(0.12),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -458,7 +457,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
                         separatorBuilder: (c, i) => const SizedBox(height: 8),
                         itemBuilder: (context, idx) {
                           final task = colTasks[idx];
-                          // Wrap card inside Draggable!
                           return Draggable<TaskModel>(
                             data: task,
                             feedback: SizedBox(
@@ -555,7 +553,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
                       const PopupMenuItem(value: 'edit', child: Text('Düzenle')),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Sil', style: TextStyle(color: theme.colorScheme.error)),
+                        child: Text('Sil', style: TextStyle(color: Colors.red)),
                       ),
                     ],
                   ),
@@ -587,7 +585,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProv
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: _getPriorityColor(task.priority).withOpacity(0.12),
+                    color: _getPriorityColor(task.priority).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(

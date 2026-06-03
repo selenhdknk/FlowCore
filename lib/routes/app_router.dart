@@ -23,9 +23,22 @@ import '../features/profile/presentation/screens/profile_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
+class RouterNotifier extends ChangeNotifier {
+  final Ref _ref;
+  RouterNotifier(this._ref) {
+    _ref.listen(authStateChangesProvider, (_, __) => notifyListeners());
+    _ref.listen(authViewModelProvider, (_, __) => notifyListeners());
+  }
+}
+
+final routerNotifierProvider = Provider((ref) => RouterNotifier(ref));
+
 final goRouterProvider = Provider<GoRouter>((ref) {
+  final notifier = ref.watch(routerNotifierProvider);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
+    refreshListenable: notifier,
     initialLocation: '/login',
     routes: [
       // Splash Screen Route
@@ -112,8 +125,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
     // Global Redirection Guard
     redirect: (context, state) {
-      final authState = ref.watch(authStateChangesProvider);
-      final authViewModelState = ref.watch(authViewModelProvider);
+      final authState = ref.read(authStateChangesProvider);
+      final authViewModelState = ref.read(authViewModelProvider);
       final authData = authState.value;
       final isLoggedIn = authData != null || authViewModelState.userModel != null;
       
