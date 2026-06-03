@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "737815054126",
+    "project_id": "flowcore-3537b",
+    "storage_bucket": "flowcore-3537b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:737815054126:android:f09fa953170040c31ddcbf",
+        "android_client_info": {
+          "package_name": "com.flowcore.flowcore"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6GLIDeFfsS50SVXopMNXz0XL_ONaxvqY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
